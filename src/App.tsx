@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { OshaboEntry } from './types'
 import { createInitialBallStatuses } from './types'
 import type { PokemonMaster } from './types'
@@ -68,6 +68,9 @@ export default function App() {
   const [saveError, setSaveError] = useState<string | null>(null)
 
   const [search, setSearch] = useState('')
+  // 一覧の絞り込みには遅延させた値を使う。入力欄の表示は即時に更新しつつ、数百行の再描画は
+  // 入力を妨げない優先度で行われる(特に1文字→0文字で全件表示に戻るときの引っかかり対策)。
+  const deferredSearch = useDeferredValue(search)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [titleFilter, setTitleFilter] = useState('')
   // タマゴグループ(''=すべて)と孵化歩数(''=すべて。数値は文字列のまま保持しselectのvalueと揃える)
@@ -192,19 +195,21 @@ export default function App() {
    * これにより、一度も登録操作をしていないポケモンも含めて常に全種が一覧に表示され、
    * 実際にオシャボ入手状況やメモを触った瞬間に初めてD1側へ実エントリが作成される。
    */
+  // 未登録ポケモンの仮の行は、エントリが更新されるたびに作り直さず同じオブジェクトを使い回す
+  // (一覧の各行はentryが同一なら再描画されないため、1匹の更新で全行が再描画されるのを防ぐ)
+  const placeholderEntries = useMemo(
+    () =>
+      new Map<string, OshaboEntry>(
+        POKEMON_MASTER.map((p) => [
+          p.id,
+          { id: p.id, pokemonId: p.id, note: null, createdAt: '', ballStatuses: createInitialBallStatuses() },
+        ]),
+      ),
+    [],
+  )
   const allDisplayEntries = useMemo<OshaboEntry[]>(() => {
-    return POKEMON_MASTER.map((p) => {
-      const real = registeredByPokemonId.get(p.id)
-      if (real) return real
-      return {
-        id: p.id,
-        pokemonId: p.id,
-        note: null,
-        createdAt: '',
-        ballStatuses: createInitialBallStatuses(),
-      }
-    })
-  }, [registeredByPokemonId])
+    return POKEMON_MASTER.map((p) => registeredByPokemonId.get(p.id) ?? placeholderEntries.get(p.id)!)
+  }, [registeredByPokemonId, placeholderEntries])
 
   // ④手動対応分を含めたゲームタイトル一覧(個別タイトル単位、発売順の降順)。
   // 「ゲームタイトル手動登録」画面の①タイトル選択の候補には、グループではなく個別タイトルを出す。
@@ -233,7 +238,7 @@ export default function App() {
   )
 
   const visibleEntries = useMemo(() => {
-    const q = search.trim()
+    const q = deferredSearch.trim()
     const titleFilterMembers = titleFilter ? titlesInGroup(gameTitleGroups, titleFilter) : null
 
     let list = allDisplayEntries.filter((entry) => {
@@ -285,7 +290,7 @@ export default function App() {
     return list
   }, [
     allDisplayEntries,
-    search,
+    deferredSearch,
     statusFilter,
     titleFilter,
     eggGroupFilter,
@@ -303,7 +308,7 @@ export default function App() {
     lastJumpNoRef.current = null
     lastJumpIndexRef.current = null
     updateJumpButtonsVisibility()
-  }, [search, statusFilter, titleFilter, eggGroupFilter, hatchStepsFilter, sort, updateJumpButtonsVisibility])
+  }, [deferredSearch, statusFilter, titleFilter, eggGroupFilter, hatchStepsFilter, sort, updateJumpButtonsVisibility])
 
   const selectedEntry = allDisplayEntries.find((e) => e.id === selectedEntryId) ?? null
 
@@ -694,6 +699,7 @@ export default function App() {
         editMode={editMode}
         onBulkToggle={(entry, makeAllObtained) => handleBulkToggleForEntry(entry.id, makeAllObtained)}
         headerOffset={headerHeight}
+        onRenderedCountChange={updateJumpButtonsVisibility}
       />
 
       {showRegister && (
