@@ -218,3 +218,12 @@
 - 計測(Playwright、CPU 4倍スロットル、検索「ピ」→空欄の全件復帰): 最長の連続処理 約1,200ms→約100ms、先頭行が見えるまで 約900ms→約100〜150ms。全件が揃うまでの総時間は同程度(約1.2〜2秒)だが、その間も入力・スクロールは止まらない。
 - 動作確認: スマホ/PCで全463件の描画、検索の絞り込みと復帰、ウィンドウ幅の切替(表↔カード)、100番台ジャンプ・ア行ジャンプ、編集ONでのボール切替(更新は該当1行のみ)、行クリックで詳細表示。`tsc -b`・`vite build`・`oxlint`合格。
 - 注意: 全件が描画し終わる前(復帰直後の1〜2秒)にジャンプボタンを押すと、その時点で描画済みの範囲内までしか動かない。`PokemonTable`の行を増やす変更をするときは、`data-national-no`/`data-kana-row`が描画済みの行にだけ存在する点に注意。
+
+## 21. §20の不具合修正: 本番で画面が真っ白になった(2026年12月)
+
+- 症状: §20の変更(5174bcc)をpushした後、本番で画面が表示されない(真っ白)。ブラウザのコンソールに`TypeError: Cannot read properties of undefined (reading 'pokemonId')`(`visibleEntries`のfilter内)。
+- 原因: §20で、未登録ポケモンの仮の行を`placeholderEntries = useMemo(() => new Map(POKEMON_MASTER.map(...)), [])`で**起動時に1回だけ**作るようにしたが、`POKEMON_MASTER`は起動時は空配列で、APIから取得した後に`setPokemonMaster()`で埋まる(`utils/pokemon.ts`)。そのため仮の行のMapが空のまま固定され、未登録ポケモンの行が`undefined`になって落ちた。
+- なぜ事前の確認で見逃したか: Playwrightのモックで「全ポケモンが登録済み」のデータを返していたため、仮の行が一度も使われなかった。**本番のように未登録が大半のデータ(`entries: []`・一部のみ登録)でも確認すること。**
+- 修正(`App.tsx`): 仮の行はMapの事前生成をやめ、`allDisplayEntries`の中で「必要になったIDを初めて使うとき」に作ってrefのキャッシュに保存して使い回す形にした。仮の行の使い回し(1匹の更新で全行が再描画されない効果)は維持。
+- 確認: 修正前のコード(origin/main)で`entries: []`・5件登録の2パターンを再現(両方とも画面が出ない)→修正後は両方で463件描画、未登録行のボール切替が該当1行だけ更新されPOST 1回、コンソールエラーなし。性能は§20と同等(最長の連続処理 約70〜130ms、CPU 4倍スロットル)。`tsc -b`・`vite build`・`oxlint`合格。
+- 補足: このプロジェクトには`.github/`(GitHub Actions)は無く、デプロイはCloudflare PagesのGit連携。ビルド・デプロイ状況はGitHubのActionsタブではなく、Cloudflareダッシュボード(Workers & Pages → specialpokeballs → Deployments)で確認する。

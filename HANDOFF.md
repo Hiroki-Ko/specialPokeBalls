@@ -4,7 +4,7 @@
 CoworkとClaude Codeは会話が別なので、作業の区切りごとにここへ書く。
 APIトークンやパスワードは、絶対に書かない（GitHubに載る）。
 
-最終更新: 2026-12-24 / 書いた人: Claude Code（ユーザーのPC上）
+最終更新: 2026-12-26 / 書いた人: Cowork（Claude）
 
 ## 今の状態
 - 対象プロジェクト: specialPokeBalls（オシャボ管理。Vite + React 19 + TS + Tailwind v4 / Cloudflare Pages Functions + D1）
@@ -20,11 +20,12 @@ APIトークンやパスワードは、絶対に書かない（GitHubに載る�
 - コミット・push: push済み（最新は 55ea98d「Z-Aのタグ抜け対応」。未コミットは HANDOFF.md のみ。2026-12-24 時点でも git status は HANDOFF.md が未追跡のみ）
 - 運用ルール: 2026-12-24 から my_apps/CLAUDE.md の共通ルールを適用。作業の始めに HANDOFF.md を読み、終わりに更新する。push と本番D1の変更はユーザーが頼んだときだけ行う。
 - 【2026-12-24・未コミット】検索を消して全件表示に戻るときの重さを改善(PROJECT_LOG.md §20)。変更: src/components/PokemonTable.tsx(表/カードの片方だけ描画・行memo化・段階描画)、src/App.tsx(useDeferredValue・仮行の使い回し)、PROJECT_LOG.md。tsc/build/oxlint合格、Playwrightで動作確認済み(本番未反映)。
+- 【2026-12-26・未コミット】本番で画面が真っ白になる不具合（5174bcc＝§20の変更が原因）を修正(PROJECT_LOG.md §21)。原因: 仮の行のMapを起動時に1回だけ作っていたが、マスタ(POKEMON_MASTER)はAPI取得後に埋まるため空のまま固定されていた。変更: src/App.tsx（仮の行を必要になったときに作ってキャッシュ）、PROJECT_LOG.md。未登録が大半のデータ(entries:[]・一部登録)でPlaywright再確認済み。**本番は修正版をpushするまで真っ白のまま。**
 - 本番D1: マスタ(463件)を `npm run d1:seed-master:remote` で入れ替え済み（Legends ZA 173件）。
 
 ## 次にやること
-1. [Claude Code] 未コミットの変更（HANDOFF.md、PokemonTable.tsx、App.tsx、PROJECT_LOG.md）をコミットして push する（コミットメッセージは日本語で。例: 検索を消して全件表示に戻るときの重さを改善）。push後、本番(Cloudflare Pages)で検索を消す操作が軽くなったかをスマホ実機で確認する。※2026-12-24 に内容を確認・報告済み。ユーザーの依頼待ち（依頼されるまで実行しない）。
-   - 要確認: 下の「注意点」には「push は本人が実行する」とあり、この項目と食い違う。どちらに統一するかをユーザーに確認する。
+0. [Claude Code] 【最優先】本番が真っ白なので、未コミットの変更（src/App.tsx、PROJECT_LOG.md、HANDOFF.md）を至急コミットして push する（例: 本番で画面が表示されない不具合を修正）。push後、Cloudflareダッシュボード(Workers & Pages → specialpokeballs → Deployments)でビルド成功を確認し、本番を開いて一覧が表示されるか確認する。
+1. [Claude Code] （完了済み・push済み 5174bcc）検索を消して全件表示に戻るときの重さを改善した変更(§20)。ただしこれが原因で本番が真っ白になったため、上の0番の修正を push した後に、スマホ実機で検索を消す操作が軽くなったかを確認する。
 2. [Cowork] （任意・保留中）スマホで絞り込み枠(特に詳細条件も開いた状態)を開いたままスクロールすると、固定ヘッダーが画面の大部分を占める件。スクロール開始時に枠を自動で畳む案があるが、ユーザーの方針は「とりあえず着手しない」。
 3. [Cowork] （任意・保留中）ボールごとの未入手絞り込みが必要になったら、検索欄ではなく別のプルダウンとして追加する方針（§16）。
 
@@ -43,6 +44,7 @@ APIトークンやパスワードは、絶対に書かない（GitHubに載る�
 - コミットメッセージは日本語で、「何を」「なぜ」を書く
 
 ## 履歴（新しい順に1行ずつ）
+- [2026-12-26] [Cowork] 本番で画面が真っ白になる不具合を修正（§21）。未コミット
 - [2026-12-24] [Cowork] 検索を消して全件表示に戻るときの重さを改善（表/カード両方描画をやめる・行memo化・段階描画・useDeferredValue）。未コミット
 - [2026-12-24] [Claude Code] 共通ルール(my_apps/CLAUDE.md)の適用開始。CLAUDE.md・HANDOFF.md・PROJECT_LOG.md を読み直し、[Claude Code] 項目を確認（未実行）
 - [2026-12-23] [Cowork] HANDOFF.md に、ここまでの変更・決定・次にやることを記入

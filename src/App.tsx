@@ -188,6 +188,11 @@ export default function App() {
   // pokemonId → 実際にD1へ保存されているエントリ、の対応表(1ポケモンにつき実体は最大1件の前提)
   const registeredByPokemonId = useMemo(() => new Map(entries.map((e) => [e.pokemonId, e])), [entries])
 
+  // 未登録ポケモンの仮の行は、エントリが更新されるたびに作り直さず同じオブジェクトを使い回す
+  // (一覧の各行はentryが同一なら再描画されないため、1匹の更新で全行が再描画されるのを防ぐ)。
+  // マスタ(POKEMON_MASTER)は起動後にAPIから読み込んで埋まるため、起動時に全件分を作っておくのではなく、
+  // 必要になったIDの分を初めて使うときに作ってキャッシュする。
+  const placeholderCacheRef = useRef(new Map<string, OshaboEntry>())
   /**
    * マスタ全件(POKEMON_MASTER)を基準にした表示用の一覧。
    * D1に実体(登録済みエントリ)があればそれを使い、なければ「全ボール未入手・メモなし」の
@@ -195,21 +200,25 @@ export default function App() {
    * これにより、一度も登録操作をしていないポケモンも含めて常に全種が一覧に表示され、
    * 実際にオシャボ入手状況やメモを触った瞬間に初めてD1側へ実エントリが作成される。
    */
-  // 未登録ポケモンの仮の行は、エントリが更新されるたびに作り直さず同じオブジェクトを使い回す
-  // (一覧の各行はentryが同一なら再描画されないため、1匹の更新で全行が再描画されるのを防ぐ)
-  const placeholderEntries = useMemo(
-    () =>
-      new Map<string, OshaboEntry>(
-        POKEMON_MASTER.map((p) => [
-          p.id,
-          { id: p.id, pokemonId: p.id, note: null, createdAt: '', ballStatuses: createInitialBallStatuses() },
-        ]),
-      ),
-    [],
-  )
   const allDisplayEntries = useMemo<OshaboEntry[]>(() => {
-    return POKEMON_MASTER.map((p) => registeredByPokemonId.get(p.id) ?? placeholderEntries.get(p.id)!)
-  }, [registeredByPokemonId, placeholderEntries])
+    const cache = placeholderCacheRef.current
+    return POKEMON_MASTER.map((p) => {
+      const real = registeredByPokemonId.get(p.id)
+      if (real) return real
+      let placeholder = cache.get(p.id)
+      if (!placeholder) {
+        placeholder = {
+          id: p.id,
+          pokemonId: p.id,
+          note: null,
+          createdAt: '',
+          ballStatuses: createInitialBallStatuses(),
+        }
+        cache.set(p.id, placeholder)
+      }
+      return placeholder
+    })
+  }, [registeredByPokemonId])
 
   // ④手動対応分を含めたゲームタイトル一覧(個別タイトル単位、発売順の降順)。
   // 「ゲームタイトル手動登録」画面の①タイトル選択の候補には、グループではなく個別タイトルを出す。
